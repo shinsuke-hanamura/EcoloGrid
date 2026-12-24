@@ -21,7 +21,8 @@
 | `GET /players/{id}` | 自分の状態(生死・位置・`name`・Hydration/Energy/Health など) |
 | `PUT /players/{id}/name` | **名前の変更**。本文 `{name}`。使用中なら 409 `name_taken`。他のプレイヤーには `player_renamed` イベントで届く |
 | `DELETE /players/{id}` | 退出 |
-| `POST /players/{id}/commands` | `move`(`dir`: n/s/e/w)・`eat`・`drink`・`rest`・`wait`・**`sleep`・`cancel_sleep`**・`respawn`。`command_id` で冪等(重複は `duplicate`)。キュー満杯は 429、死亡中の `respawn` 以外は 409。拒否の理由(`command_rejected` の `reason`)は、**その action を止めている状態の名前**(`asleep`・`unconscious`・`sleep_stance`)、または `exhausted`・`bad_dir`・`no_prey`・`no_water`・`unsafe`・`sleep_disabled` など |
+| `POST /players/{id}/commands` | `move`(`dir`: n/s/e/w)・`eat`・`drink`・`rest`・`wait`・**`sleep`・`cancel_sleep`**・`respawn`。`command_id` で冪等(重複は `duplicate`)。キュー満杯は 429、死亡中の `respawn` 以外は 409。拒否の理由(`command_rejected` の `reason`)は、**その action を止めている状態の名前**(`asleep`・`unconscious`・`sleep_stance`)、または `exhausted`・`bad_dir`・`no_prey`・`no_water`・`unsafe`・`sleep_disabled`・**`already`**(すでにその体制・休憩中)・**`not_in_stance`**(解除する体制がない)など。**受理したら意味のある結果になるコマンドだけを受理する**(何も起こらないコマンドは拒否。`animal-states-spec.md` §4.2) |
+| `GET /players/{id}/actions` | **取れる action の一覧**(本人のみ。死亡中は 409)。`{world_id, tick, state, actions: [{name, args, label, available, reason}]}`。`available`・`reason` は、コマンドを送ったときの受理の判定(`check_command`)と同じ(取れるときの `reason` は `null`)。`respawn` を除く全コマンドで、`move` は方向ごと(`args`: `{"dir": "n"}` など。送るときの引数と同じ形)。`label` は表示名(`Sleep`・`Move north` など)。呼び出し画面(Actions ページ)・GUI 用。値は取得した時点のもので、実行時に、もう一度判定される |
 | `PUT /world/tick-interval` | **進行の速さ**(1 tick の実時間 ms)を稼働中に変更。本文 `{tick_interval_ms}`(整数 0〜1000。0 = 待たずに最速)。応答 `{tick_interval_ms, previous}`。**全プレイヤーのゲームが変わる**。範囲外は 422、全プレイヤーを通じて 1 秒に 1 回まで(429 `tick_interval_rate_limited`、`Retry-After`)、権限がなければ 403。変更は全員に `tick_interval_changed` で通知 |
 | `GET /world/regions` | Region の一覧(プレイヤー認証) |
 
@@ -55,6 +56,7 @@
 共通項目: `seq`・`tick`・`type`・`regions`。PC には、本人に関するものと範囲内のものだけが届く。主な種別: `entity_spawned`・`entity_removed`(`reason`: death/ate/left…)・`entity_moved`・`stats_changed`・`fell_asleep`・`woke_up`・`fainted`・`rest_started`/`rest_ended`・`player_died`・`player_renamed`・**`state_entered`・`state_left`**(体制・状態の変化。`state`・`kind`・`reason`。**公開でない状態は、本人だけに届く**。`asleep`・`unconscious` は、`fell_asleep`・`woke_up`・`fainted` が、これまでどおり出る)・`tick_interval_changed`(**全員に届く**。`player_id`・`name`・`previous`・`tick_interval_ms`)・`command_rejected`・`reproduced` など。個体に関する項目には `pos`・`species` が付く。
 
 ## 4. 互換性
+- **何も起こらないコマンドを、拒否するようになった**(2026-12-24、issue 8): すでに体制の `sleep`・休憩中の `rest` は `already`、体制でないときの `cancel_sleep` は `not_in_stance`。これまでは、受理して何も起こらなかった
 - **`state` は、文字列から、状態の名前の一覧に変わった**(2026-11-18、issue 6。`awake`・`sleeping`・`unconscious` の文字列は、`awake`・`asleep`・`unconscious` の一覧の要素になった。`sleeping` は `asleep`)
 - 世界全体の `snapshot`・`events` は管理者専用になった(2026-11-10、plan 19)。PC は view/events を使う
 - バージョンの接頭辞(`/api/v1`)の集約と、他の版への対応は、将来の課題(案: `docs/tasks/TODO.md`)

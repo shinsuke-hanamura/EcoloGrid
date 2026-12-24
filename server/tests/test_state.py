@@ -184,14 +184,14 @@ def test_expressions_are_limited_and_evaluated_safely():
 
 
 # --- 入眠体制 ---
-def test_sleep_enters_the_stance_once_and_repeated_sleep_does_nothing():
+def test_sleep_enters_the_stance_once_and_repeated_sleep_is_rejected():
     w, pid, p, r = world_with_player()
     ev = send(w, pid, "sleep")
     assert types(ev) == [("state_entered", "entered", "sleep_stance")]
     assert p.state.get("sleep_stance") and p.state.stored() == ["sleep_stance"]
     assert p.awake_ratio(r) == pytest.approx(p.wakefulness / p.wakefulness_max * 0.2)
-    for _ in range(5):                                       # 連打しても、何も起こらず、係数は累積しない
-        assert types(send(w, pid, "sleep")) == []
+    for _ in range(5):                                       # 連打しても、already で拒否し、係数は累積しない(issue 8)
+        assert types(send(w, pid, "sleep")) == [("command_rejected", "already", None)]
     assert p.awake_ratio(r) == pytest.approx(p.wakefulness / p.wakefulness_max * 0.2)       # 本来の割合 × 0.2(1 回だけ)
     assert p.state.stored() == ["sleep_stance"]
 
@@ -291,9 +291,9 @@ def test_fainting_and_unsafe_end_the_stance():
     assert not p2.state.get("sleep_stance")
 
 
-def test_cancel_sleep_leaves_the_stance_and_does_nothing_otherwise():
+def test_cancel_sleep_leaves_the_stance_and_is_rejected_otherwise():
     w, pid, p, r = world_with_player()
-    assert types(send(w, pid, "cancel_sleep")) == []                      # 体制でないときは、何も起こらない(拒否もない)
+    assert types(send(w, pid, "cancel_sleep")) == [("command_rejected", "not_in_stance", None)]   # 体制でないときは、拒否(issue 8)
     send(w, pid, "sleep")
     assert types(send(w, pid, "cancel_sleep")) == [("state_left", "cancelled", "sleep_stance")]
     assert not p.state.get("sleep_stance") and p.awake_ratio(r) == pytest.approx(p.wakefulness / p.wakefulness_max)
@@ -350,6 +350,41 @@ def test_sleep_rejections_and_check_command_is_pure():
     assert p.state.stored() == []                            # 判定は、状態を変えない
     w2, pid2, p2, r2 = world_with_player(player_sleep_enabled=False)
     assert check_command(p2, r2, "sleep") == "sleep_disabled"
+
+
+def test_commands_with_no_effect_are_rejected_with_a_reason():
+    """issue 8: 受理したら意味のある結果になるコマンドだけを受理する。"""
+    w, pid, p, r = world_with_player()
+    assert types(send(w, pid, "sleep")) == [("state_entered", "entered", "sleep_stance")]
+    assert check_command(p, r, "sleep") == "already"
+    assert types(send(w, pid, "sleep")) == [("command_rejected", "already", None)]          # すでに入眠体制
+    assert check_command(p, r, "cancel_sleep") is None
+    send(w, pid, "cancel_sleep")
+    assert check_command(p, r, "cancel_sleep") == "not_in_stance"
+    send(w, pid, "rest")
+    assert p.resting and check_command(p, r, "rest") == "already"
+    assert types(send(w, pid, "rest")) == [("command_rejected", "already", None)]           # すでに休憩中
+    p.set_consciousness("asleep")
+    assert check_command(p, r, "cancel_sleep") == "asleep"                                  # 眠っている間は、これまでどおり
+
+
+def test_eat_and_drink_are_checked_before_execution_and_failures_are_remembered():
+    w, pid, p, r = world_with_player()
+    far = [c for c in r.land_cells if not r.adjacent_water(c) and not r.entities_at(c)][0]
+    r.move(p, far)                                                                          # 水も獲物もない陸
+    assert check_command(p, r, "eat") == "no_prey" and check_command(p, r, "drink") == "no_water"
+    assert types(send(w, pid, "eat")) == [("command_rejected", "no_prey", None)]
+    assert (p.memory.log[-1].action, p.memory.log[-1].outcome) == ("eat", "no_prey")        # 失敗の結果も、これまでどおり記憶
+    assert types(send(w, pid, "drink")) == [("command_rejected", "no_water", None)]
+    assert (p.memory.log[-1].action, p.memory.log[-1].outcome) == ("drink", "no_water")
+    r.spawn("Rabbit", p.grid_position)
+    assert check_command(p, r, "eat") is None
+    shore = [c for c in r.land_cells if r.adjacent_water(c)][0]
+    r.move(p, shore)
+    assert check_command(p, r, "drink") is None
+    p.stamina = 0.0
+    assert check_command(p, r, "eat") == "exhausted" and check_command(p, r, "drink") == "exhausted"   # スタミナが先
+    assert p.state.stored() == []                                                           # 判定は、状態を変えない
 
 
 def test_asleep_and_unconscious_block_every_command_like_before():

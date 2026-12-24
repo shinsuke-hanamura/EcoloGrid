@@ -391,9 +391,42 @@ def test_sleep_and_cancel_sleep_flow_through_the_session(env):
     s.send("move", dir="n")                                  # 体制の間は、動けない
     game.step()
     s.poll(0)
-    assert s.view.log[-1] == "Rejected: blocked by Ready to sleep (press L to cancel)"
+    assert s.view.log[-1] == "Rejected: blocked by Ready to sleep (press _ then 2 to cancel)"
     s.send("cancel_sleep")
     game.step()
     s.poll(0)
     assert "sleep_stance" not in s.view.vitals["state"] and s.view.log[-1] == "You stop getting ready to sleep."
     assert "State Awake" in render(s.view, cols=100, rows=30) and s.view.vitals["wakefulness"] >= 78
+
+
+# --- 呼び出し画面(Actions ページ。issue 8): サーバと CLI の一連の流れ ---
+def test_actions_page_fetches_runs_and_refreshes_through_the_session(env):
+    from ecologrid_cli import panel
+    from ecologrid_cli.render import render
+    s, game, c = env
+    p = game.world.player_entity(s.api.player_id)
+    p.wakefulness = p.wakefulness_max * 0.8
+    assert s.refresh_actions_if_due(now=100.0) is False                 # 閉じている間は、取らない
+    panel.open_page(s.view, "actions")
+    assert s.refresh_actions_if_due(now=100.0) is True and s.view.actions_stale is False
+    names = {(a["name"], a["args"].get("dir")) for a in s.view.actions}
+    assert ("sleep", None) in names and ("move", "n") in names and ("respawn", None) not in names
+    assert s.refresh_actions_if_due(now=101.0) is False                 # 変化がなければ、3 秒ごと
+    assert s.refresh_actions_if_due(now=103.1) is True
+    out = render(s.view, cols=100, rows=30)
+    assert "[Actions]" in out and "1) Sleep" in out and "Cancel sleep (" in out
+    _keys(s.view, s, ["1"])                                              # 1 = sleep(ページは開いたまま)
+    assert s.view.panel.page == "actions" and s.view.panel.msg == "Sent: Sleep"
+    game.step()
+    s.poll(0)
+    assert s.refresh_actions_if_due(now=103.5) is True                   # 実行した・状態が変わった: 取り直す
+    acts = {a["name"]: a for a in s.view.actions if a["name"] in ("sleep", "cancel_sleep")}
+    assert acts["sleep"]["reason"] == "already" and acts["cancel_sleep"]["available"] is True
+    _keys(s.view, s, ["1"])                                              # もう一度 sleep: サーバが already で拒否
+    game.step()
+    s.poll(0)
+    assert s.view.panel.msg == "Rejected: you are already doing that" == s.view.log[-1]
+    _keys(s.view, s, ["2"])                                              # 2 = cancel_sleep
+    game.step()
+    s.poll(0)
+    assert "sleep_stance" not in s.view.vitals["state"]

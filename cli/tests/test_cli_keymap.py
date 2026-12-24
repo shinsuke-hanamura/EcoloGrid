@@ -117,23 +117,60 @@ def test_game_keys_still_work_while_help_is_open():
     assert panel.handle_key(v, None, "e") is False         # Help は、ゲームのキーを受け取らない(そのまま効く)
 
 
-def test_temporary_sleep_hotkeys_come_from_the_table():
-    assert key_to_command("l") == ("sleep", {}) and key_to_command("L") == ("cancel_sleep", {})
+def test_temporary_sleep_hotkeys_are_gone_and_actions_page_key_is_in_the_table():
+    """issue 8: 仮のホットキー l・L は外し、Actions ページ(_)の番号に移した。"""
+    assert key_to_command("l") is None and key_to_command("L") is None
     labels = {k.label: k.desc for k in keymap.shown()}
-    assert labels["l"] == "sleep" and labels["L"] == "cancel_sleep"
+    assert "l" not in labels and "L" not in labels and labels["_"] == "actions"
     help_text = "\n".join(HelpPage().body(_view(), 34, False))
-    assert " l " in help_text and " L " in help_text
+    assert " _ " in help_text and " l " not in help_text
+    assert keymap.ACTION_SLOTS["1"] == ("sleep", {}) and keymap.ACTION_SLOTS["2"] == ("cancel_sleep", {})
+    assert keymap.key_hint("cancel_sleep") == "_ then 2" and keymap.key_hint("eat") == "e"
+    assert keymap.key_hint("nope") is None
 
 
-def test_dispatch_key_sends_sleep_and_cancel_sleep():
-    class Sess:
-        def __init__(self, v):
-            self.view, self.sent = v, []
+class _Sess:
+    def __init__(self, v):
+        self.view, self.sent = v, []
 
-        def send(self, t, **a):
-            self.sent.append(t)
-            return "queued"
+    def send(self, t, **a):
+        self.sent.append((t, a))
+        return "queued"
 
-    s = Sess(_view())
-    assert dispatch_key(s, "l") == "queued" and dispatch_key(s, "L") == "queued"
-    assert s.sent == ["sleep", "cancel_sleep"]
+
+def test_actions_page_opens_with_underscore_and_digits_run_the_slots():
+    v = _view()
+    s = _Sess(v)
+    v.actions = [{"name": "sleep", "args": {}, "label": "Sleep", "available": True, "reason": None},
+                 {"name": "cancel_sleep", "args": {}, "label": "Cancel sleep", "available": False,
+                  "reason": "not_in_stance"}]
+    dispatch_key(s, "_")
+    assert v.panel.page == "actions" and not panel.captures_input(v) and v.actions_stale
+    body = "\n".join(panel.PAGES["actions"].body(v, 34, False))
+    assert " 1) Sleep" in body and " 2) Cancel sleep (unavailable: not_in_stance)" in body
+    colored = "\n".join(panel.PAGES["actions"].body(v, 34, True))
+    assert "\x1b[2m 2) Cancel sleep (not_in_stance)\x1b[0m" in colored          # 取れない action は、薄く
+    v.actions_stale = False
+    assert panel.handle_key(v, s, "1") is True and s.sent == [("sleep", {})]
+    assert v.panel.page == "actions" and v.panel.msg == "Sent: Sleep" and v.actions_stale   # 開いたまま、取り直す
+    assert panel.handle_key(v, s, "2") is True and s.sent[-1] == ("cancel_sleep", {})   # 取れない表示でも送る(判定はサーバ)
+    assert panel.handle_key(v, s, "9") is True and len(s.sent) == 2                 # 空の番号: 何も起こらない
+    assert panel.handle_key(v, s, "e") is False                                     # 他のキーは、ゲームに通す
+    assert panel.handle_key(v, s, "ESC") is True and v.panel.page is None
+    dispatch_key(s, "_")
+    dispatch_key(s, "_")
+    assert v.panel.page is None                                                     # _ をもう一度で閉じる
+
+
+def test_swapping_the_slot_table_changes_the_page_and_the_digit_keys(monkeypatch):
+    v = _view()
+    s = _Sess(v)
+    monkeypatch.setattr(keymap, "ACTION_SLOTS", {"1": ("rest", {}), "3": ("move", {"dir": "e"})})
+    v.actions = [{"name": "rest", "args": {}, "label": "Rest", "available": True, "reason": None},
+                 {"name": "move", "args": {"dir": "e"}, "label": "Move east", "available": True, "reason": None}]
+    panel.open_page(v, "actions")
+    body = panel.PAGES["actions"].body(v, 34, False)
+    assert body[:2] == [" 1) Rest", " 3) Move east"]
+    panel.handle_key(v, s, "3")
+    panel.handle_key(v, s, "2")
+    assert s.sent == [("move", {"dir": "e"})]

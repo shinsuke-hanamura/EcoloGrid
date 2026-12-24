@@ -7,6 +7,7 @@ from typing import Deque, Dict, List, Optional, Tuple
 
 from . import factory
 from .actions import ActionStore, InMemoryActionStore
+from .commands import action_entries
 from .config import WorldConfig, validate_config
 from .grid import Pos, RegionId, region_of
 from .messages import COMMAND_TYPES, Command
@@ -277,6 +278,14 @@ class World:
                 "perception_range": ent.perception_range, "region": list(region.rid),
                 "temperature_c": region.temperature_c, "origin": [c.x - r, c.y - r], "rows": rows,
                 "entities": entities, "self": ent.to_dict()}
+
+    def player_actions(self, pid: str) -> Optional[dict]:
+        """取れる action の一覧(本人用。呼び出し画面・GUI)。available・reason は check_command の結果。死亡中は None。"""
+        ent = self.player_entity(pid)
+        if ent is None:
+            return None
+        region = self.regions[self.players[pid].region]
+        return {"tick": self.tick_no, "state": ent.to_dict()["state"], "actions": action_entries(ent, region)}
 
     def visible_events(self, pid: str, evs: List[dict]) -> List[dict]:
         """イベントのうち、本人に関するものと、有効な知覚の範囲内のものだけ。他の個体の内部状態は、公開項目だけにする。"""

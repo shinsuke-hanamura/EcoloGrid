@@ -1,7 +1,7 @@
 """対話プレイ(端末のキー入力)。世界は実時間で進み続けるので、1 キー = 1 コマンド。
 
 構成: イベント取得は別スレッド(ロングポーリング)、メインスレッドはキー入力と描画。
-キーの定義は keymap.py の表、サイドパネル(Help・Config)は panel.py・pages.py。
+キーの定義は keymap.py の表、サイドパネル(Help・Config・Actions)は panel.py・pages.py。
 """
 import os
 import select
@@ -167,6 +167,12 @@ def play(session: Session, color: bool = True) -> None:
                     session.view.log.append("Too fast (command queue full)")
                 if res:
                     dirty.set()
+            try:
+                if session.refresh_actions_if_due():    # Actions ページを開いている間の、取れる action の一覧
+                    dirty.set()
+            except Exception as e:
+                session.view.panel.msg = f"net: {e}"
+                session.view.actions_at = time.monotonic()      # 失敗しても、すぐには取り直さない
             if time.monotonic() - last_status > 3:     # 状態の突き合わせ(生死・体力のずれ防止)
                 try:
                     session.refresh_status()

@@ -1,8 +1,8 @@
-"""サイドパネルのページの中身: Help・Config。仕組みは panel.py。"""
+"""サイドパネルのページの中身: Help・Config・Actions。仕組みは panel.py。"""
 import textwrap
 from typing import List
 
-from . import panel
+from . import keymap, panel
 from .api import ApiError
 from .keymap import help_key_lines
 from .style import SELF_STYLE, my_glyph, paint
@@ -135,5 +135,71 @@ class ConfigPage:
         st.sub, st.buf, st.msg, st.scroll = "menu", "", msg, 0
 
 
+DIM = "2"                         # 取れない action の色(薄く)
+SLOT_KEYS = tuple("123456789")
+
+
+def _same(entry: dict, name: str, args: dict) -> bool:
+    return entry.get("name") == name and (entry.get("args") or {}) == (args or {})
+
+
+class ActionsPage:
+    """呼び出し画面: ホットキーのない action を、番号(数字キー 1〜9)で呼び出す。番号の割り当ては keymap.ACTION_SLOTS。
+    数字キーだけをページが使い、他のキー(移動など)は、ゲームに通す。実行しても、ページは開いたまま。
+    取れるか(available)と理由(reason)は、サーバの GET /players/{id}/actions(受理の判定と同じ)。取得は Session。"""
+    title = "Actions"
+
+    def on_open(self, view: WorldView) -> None:
+        view.actions_stale = True
+
+    def captures_input(self, view: WorldView) -> bool:
+        return False
+
+    def intercepts(self, view: WorldView, key: str) -> bool:
+        return key in SLOT_KEYS                     # 空の番号も、ページが受け取る(何も起こらない)
+
+    def hint(self, view: WorldView) -> str:
+        return "1-9:run  _/Esc:close"
+
+    def entry(self, view: WorldView, slot: str):
+        name, args = keymap.ACTION_SLOTS[slot]
+        return next((a for a in (view.actions or []) if _same(a, name, args)), None)
+
+    def body(self, view: WorldView, width: int, color: bool) -> List[str]:
+        if not view.alive:
+            out = [" You are dead. Press x to respawn."]
+        elif view.actions is None:
+            out = [" Loading..."]
+        else:
+            out = []
+            for slot in sorted(keymap.ACTION_SLOTS):
+                name, args = keymap.ACTION_SLOTS[slot]
+                a = self.entry(view, slot)
+                label = a["label"] if a else name
+                if a is None or a["available"]:
+                    out.append(f" {slot}) {label}")
+                elif color:
+                    out.append(f"\x1b[{DIM}m {slot}) {label} ({a['reason']})\x1b[0m")
+                else:
+                    out.append(f" {slot}) {label} (unavailable: {a['reason']})")
+        if view.panel.msg:
+            out.append("")
+            out += [" " + l for l in textwrap.wrap(view.panel.msg, max(10, width - 2))]
+        return out
+
+    def handle_key(self, view: WorldView, session, key: str) -> None:
+        if key not in keymap.ACTION_SLOTS:
+            return
+        name, args = keymap.ACTION_SLOTS[key]
+        a = self.entry(view, key)
+        label = a["label"] if a else name
+        res = session.send(name, **args)            # 取れない表示でも送る(判定はサーバ。拒否の理由は、イベントで届く)
+        view.panel.msg = {"queued": f"Sent: {label}", "duplicate": f"Sent: {label}",
+                          "busy": "Too fast (command queue full)",
+                          "dead": "You are dead. Press x to respawn."}.get(res, f"{label}: {res}")
+        view.actions_stale = True
+
+
 panel.register("help", HelpPage())
 panel.register("config", ConfigPage())
+panel.register("actions", ActionsPage())

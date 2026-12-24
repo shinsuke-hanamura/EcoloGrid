@@ -306,6 +306,12 @@ def _layout_view(page, log=4, alive=True, scroll=0):
     v.alive = alive
     if page == "help":
         panel.open_page(v, "help")
+    elif page == "actions":
+        panel.open_page(v, "actions")
+        v.actions = [{"name": "sleep", "args": {}, "label": "Sleep", "available": True, "reason": None},
+                     {"name": "cancel_sleep", "args": {}, "label": "Cancel sleep", "available": False,
+                      "reason": "not_in_stance"}]
+        v.panel.msg = "Rejected: blocked by Ready to sleep (press _ then 2 to cancel) " * 2
     elif page in ("menu", "name", "tick"):
         panel.open_page(v, "config")
         v.panel.sub = page
@@ -314,7 +320,7 @@ def _layout_view(page, log=4, alive=True, scroll=0):
     return v
 
 
-@pytest.mark.parametrize("page", [None, "help", "menu", "name", "tick"])
+@pytest.mark.parametrize("page", [None, "help", "menu", "name", "tick", "actions"])
 @pytest.mark.parametrize("color", [False, True])
 def test_frame_fits_the_terminal_for_any_size_and_page(page, color):
     for cols in list(range(40, 131, 3)) + [99, 100, 101, 102, 110, 111, 150, 160, 200, 240]:   # 幅の半分が偶数・奇数の両方を含む
@@ -385,9 +391,11 @@ def test_state_events_update_the_list_and_the_log():
 
 def test_rejected_text_names_the_blocking_state_and_the_cancel_key():
     v = _state_view()
-    assert v.rejected_text("sleep_stance") == "Rejected: blocked by Ready to sleep (press L to cancel)"
+    assert v.rejected_text("sleep_stance") == "Rejected: blocked by Ready to sleep (press _ then 2 to cancel)"
     assert v.rejected_text("asleep") == "Rejected: blocked by Asleep"            # 解除の action がない状態: キーは添えない
     assert v.rejected_text("no_prey") == "Rejected: no_prey"
+    assert v.rejected_text("already") == "Rejected: you are already doing that"
+    assert v.rejected_text("not_in_stance") == "Rejected: nothing to cancel"
     v.apply([{"type": "command_rejected", "player_id": "pid", "reason": "sleep_stance"}])
     assert v.log[-1].startswith("Rejected: blocked by Ready to sleep")
 

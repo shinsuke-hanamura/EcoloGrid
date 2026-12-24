@@ -92,6 +92,10 @@ class ApiClient:
     def advice(self) -> dict:
         return self._req("GET", f"/players/{self.player_id}/advice")
 
+    def actions(self) -> dict:
+        """取れる action の一覧(本人のみ)。各 action の available・reason は、サーバの受理の判定と同じ。死亡中は 409。"""
+        return self._req("GET", f"/players/{self.player_id}/actions")
+
     # --- 観戦・管理用(X-Admin-Key が必要。PC の通常の遊びでは使わない) ---
     def snapshot(self, admin_key: str, region: Optional[str] = None) -> dict:
         return self._req("GET", "/world/snapshot", params={"region": region} if region else None,

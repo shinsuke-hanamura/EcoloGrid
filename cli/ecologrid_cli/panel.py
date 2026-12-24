@@ -1,6 +1,7 @@
 """サイドパネル(Side Panel): マップの横の、情報と操作の領域。ページを切り替えて使う(仕組みだけ。中身は pages.py)。
 
-ページ: Help(h)= 凡例・現在の進行の速さ・キーの一覧 / Config(c)= 名前・進行の速さの変更 / (将来)Actions。
+ページ: Help(h)= 凡例・現在の進行の速さ・キーの一覧 / Config(c)= 名前・進行の速さの変更 /
+       Actions(_)= ホットキーのない action を、数字キーで呼び出す。
 構成: 見出し行(ページの名前。現在のページを [ ] で示す)+ 本文(はみ出したら ↑↓ でスクロール)+ 最下行(ヒント)。
 端末が広いときは、地図の横に出す(幅 PANEL_W)。狭いときは、地図の上に重ねて、全面に出す。どちらも、同じ操作。
 状態は WorldView.panel(PanelState)に持つ。ページは、次の形で、PAGES に登録する(pages.py):
@@ -8,6 +9,8 @@
     body(view, width, color)        本文の行(複数)
     hint(view)                      最下行のヒント
     captures_input(view)            True の間は、キーをページが受け取る(移動・終了のキーも、入力として扱う)
+    intercepts(view, key)           (任意)captures_input が False のときに、ページが使うキーか(Actions の数字キー)。
+                                    使わないキーは、ゲームに通す
     handle_key(view, session, key)  キー("ESC"・"ENTER"・"BACKSPACE"・"UP"… か、1 文字)
 """
 from typing import Dict, List
@@ -18,7 +21,7 @@ PANEL_W = 36                      # 横に並べるときの幅(桁)。端末の
 SIDE_MIN_COLS = 40 + PANEL_W
 
 PAGES: Dict[str, object] = {}     # ページ名 -> ページ(pages.py が登録する)
-ORDER = ("help", "config")        # 見出しの並び順
+ORDER = ("help", "config", "actions")        # 見出しの並び順
 
 
 def register(name: str, page) -> None:
@@ -71,10 +74,10 @@ def handle_key(view, session, key: str) -> bool:
         scroll(view, -1 if key == "UP" else 1)
         return True
     page = PAGES[st.page]
-    if page.captures_input(view):
+    if page.captures_input(view) or (hasattr(page, "intercepts") and page.intercepts(view, key)):
         page.handle_key(view, session, key)
         return True
-    if key == "ESC":                                      # 入力を受け取らないページ(Help): Esc で閉じる
+    if key == "ESC":                                      # 入力を受け取らないページ(Help・Actions): Esc で閉じる
         close(view)
         return True
     return False
