@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- EcoloGrid のアイコン: line-iso の床と、岩の箱と、草(線画) -->
+  <rect width="512" height="512" fill="#efe8da"/>
+  <g transform="translate(0,26)" fill="none" stroke="#2b2a27" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M256 150 L436 240 L256 330 L76 240 Z" fill="#fbf8f1"/>
+    <path d="M166 195 L346 285 M346 195 L166 285" stroke="#d6ccb8" stroke-width="6"/>
+    <path d="M256 150 L436 240 L256 330 L76 240 Z"/>
+    <path d="M166 180 L166 250 L256 295 L256 225 Z" fill="#ece6d8"/>
+    <path d="M256 225 L346 180 L346 250 L256 295 Z" fill="#ddd5c4"/>
+    <path d="M256 135 L346 180 L256 225 L166 180 Z" fill="#fbf8f1"/>
+    <g stroke="#5d7a4a" stroke-width="9">
+      <path d="M350 320 q-4 -22 -12 -34 M362 320 q0 -26 4 -40 M374 320 q6 -20 16 -30"/>
+      <path d="M150 300 q-3 -18 -10 -28 M160 300 q1 -22 4 -32"/>
+    </g>
+  </g>
+</svg>

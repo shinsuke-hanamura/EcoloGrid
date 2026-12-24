@@ -1,6 +1,6 @@
 # Ecologrid: WebAPI の仕様(現行)
 
-`/api/v1`。Swagger(OpenAPI)は `http://localhost:8000/docs`(正確なスキーマはこちらが正)。サーバ構成と通信の方針: `architecture.md`。環境変数と管理 API の運用: `docker/README.md`。実装: `server/ecologrid/api/`(plan: `docs/tasks/1_03`、`docs/tasks/1_19`)。
+`/api/v1`。Swagger(OpenAPI)は `http://localhost:8000/docs`(正確なスキーマはこちらが正)。サーバ構成と通信の方針: `architecture.md`。API の外に、Web 版のクライアントを `/app/` で配る(`ECOLOGRID_WEB_DIR` にビルドがあるとき。`../web-how-to-play.md`)。環境変数と管理 API の運用: `docker/README.md`。実装: `server/ecologrid/api/`(plan: `docs/tasks/1_03`、`docs/tasks/1_19`)。
 
 ## 1. 認証
 

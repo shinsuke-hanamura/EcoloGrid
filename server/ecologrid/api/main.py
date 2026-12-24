@@ -2,12 +2,15 @@
 import asyncio
 import contextlib
 import logging
+import os
 import re
 import secrets
 from typing import Optional
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
 
 from ecologrid.core.clock import TICKS_PER_HOUR, TICKS_PER_MINUTE, TICKS_PER_SECOND
 from ecologrid.core.config import TICK_INTERVAL_MAX_MS, TICK_INTERVAL_MIN_MS
@@ -393,7 +396,26 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     app = FastAPI(title="Ecologrid", version="0.1.0", lifespan=lifespan)
     app.state.game = GameServer(settings)
     app.include_router(router)
+    _mount_web(app, settings)
     return app
+
+
+WEB_PATH = "/app"
+
+
+def _mount_web(app: FastAPI, settings: Settings) -> None:
+    """Web 版 GUI(web/ のビルド)を /app/ で配る。ビルドがなければ、何もしない(API だけのサーバ)。"""
+    d = settings.web_dir
+    if not d or not os.path.isdir(d):
+        if d:
+            log.warning("ECOLOGRID_WEB_DIR=%s is not a directory; the web client is not served", d)
+        return
+
+    @app.get(WEB_PATH, include_in_schema=False)
+    async def web_root():
+        return RedirectResponse(WEB_PATH + "/")
+
+    app.mount(WEB_PATH, StaticFiles(directory=d, html=True), name="web")
 
 
 app = create_app()

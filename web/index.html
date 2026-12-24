@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#efe8da" />
+    <meta name="apple-mobile-web-app-title" content="EcoloGrid" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="/app/manifest.webmanifest" />
+    <link rel="icon" href="/app/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/app/apple-touch-icon.png" />
+    <title>EcoloGrid</title>
+    <style>
+      :root { --paper: #efe8da; --lit: #fbf8f1; --ink: #2b2a27; --accent: #c8553d;
+        --safe-b: env(safe-area-inset-bottom); --safe-t: env(safe-area-inset-top); }
+      html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); overscroll-behavior: none;
+        font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+        -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+      #app { position: fixed; inset: 0; }
+      canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+      .card { background: color-mix(in srgb, var(--paper) 90%, transparent); border: 1.2px solid color-mix(in srgb, var(--ink) 35%, transparent);
+        border-radius: 12px; }
+      #hud { position: fixed; top: calc(var(--safe-t) + 6px); left: 8px; right: 8px; padding: 8px 10px; font-size: 12px; }
+      #hud .head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 13px; }
+      #hud .title { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hud .gear { border: 0; background: none; font-size: 18px; padding: 0 2px; line-height: 1; opacity: .8; }
+      #hud .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 6px 0 4px; }
+      #hud .bar { display: grid; grid-template-columns: 58px 1fr 22px; align-items: center; gap: 6px; }
+      #hud .track { height: 6px; border: 1px solid var(--ink); border-radius: 4px; overflow: hidden; }
+      #hud .fill { display: block; height: 100%; background: var(--ink); transition: width .3s; }
+      #hud .bar.low .fill { background: var(--accent); }
+      #hud .bar.low .k, #hud .bar.low .num { color: var(--accent); font-weight: 600; }
+      #hud .num { text-align: right; font-variant-numeric: tabular-nums; }
+      #hud .k { opacity: .65; }
+      #hud .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #log { position: fixed; left: 12px; right: 12px; bottom: calc(var(--bar-h, 70px) + 6px); font-size: 12px;
+        pointer-events: none; text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper); }
+
+      #bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; justify-content: center;
+        padding: 10px 12px calc(var(--safe-b) + 10px); background: color-mix(in srgb, var(--paper) 88%, transparent);
+        border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+      #bar button { flex: 1 1 0; max-width: 120px; padding: 11px 0; border: 1.5px solid var(--ink); border-radius: 12px;
+        background: var(--lit); font-weight: 600; }
+      #bar button:active { background: color-mix(in srgb, var(--ink) 12%, var(--lit)); }
+      #bar button:disabled { opacity: .35; }
+      #respawn { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 14px 28px;
+        border: 2px solid var(--accent); border-radius: 14px; background: var(--lit); color: var(--accent);
+        font-size: 18px; font-weight: 700; }
+      #respawn[hidden] { display: none; }
+
+      #sheet, #settings { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center;
+        background: rgba(0, 0, 0, .18); }
+      #sheet[hidden], #settings[hidden] { display: none; }
+      #settings .panel, #sheet .panel { width: min(520px, 100%); max-height: 70%; display: flex; flex-direction: column; box-sizing: border-box;
+        padding: 14px 14px calc(var(--safe-b) + 14px); background: var(--paper); border: 1.5px solid var(--ink);
+        border-bottom: 0; border-radius: 16px 16px 0 0; }
+      #settings header, #sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+      #settings h2, #sheet h2 { margin: 0; font-size: 17px; }
+      #settings .close, #sheet .close { border: 0; background: none; font-size: 15px; padding: 6px 4px; opacity: .7; }
+      #settings .msg, #sheet .msg { min-height: 1.4em; font-size: 13px; color: var(--accent); margin-bottom: 6px; }
+      #sheet .list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+      #sheet .row { display: flex; align-items: baseline; gap: 10px; text-align: left; padding: 11px 12px;
+        border: 1.2px solid var(--ink); border-radius: 10px; background: var(--lit); }
+      #sheet .row.off { opacity: .5; border-style: dashed; }
+      #sheet .num { width: 1em; font-variant-numeric: tabular-nums; opacity: .6; }
+      #sheet .label { font-weight: 600; }
+      #sheet .why { margin-left: auto; font-size: 12px; opacity: .8; }
+
+      #settings .panel { overflow-y: auto; max-height: 92%; }
+      #settings .group { margin: 8px 0; }
+      #settings .group .k { font-size: 12px; opacity: .65; margin-bottom: 4px; }
+      #settings .choices, #settings .inline { display: flex; gap: 8px; }
+      #settings button.choice, #settings .inline button, #settings .leave { padding: 9px 14px; border: 1.2px solid var(--ink);
+        border-radius: 10px; background: var(--lit); }
+      #settings button.choice.on { background: var(--ink); color: var(--lit); font-weight: 600; }
+      #settings .inline input { flex: 1; min-width: 0; font: inherit; padding: 9px 10px; border: 1.2px solid var(--ink);
+        border-radius: 10px; background: var(--lit); color: inherit; -webkit-user-select: text; user-select: text; }
+      #settings .leave { width: 100%; color: var(--accent); border-color: var(--accent); }
+
+      /* 横画面(十分な幅): HUD・ログ・ボタンを右の列に */
+      @media (orientation: landscape) and (min-width: 700px) {
+        #hud { left: auto; right: 10px; width: 280px; top: calc(var(--safe-t) + 10px); }
+        #hud .bars { grid-template-columns: 1fr; }
+        #log { left: auto; right: 10px; width: 280px; }
+        #bar { left: auto; right: 10px; bottom: 10px; width: 280px; flex-wrap: wrap; padding: 8px; border-radius: 12px;
+          border: 1.2px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+        #bar button { flex: 1 1 40%; max-width: none; }
+        #toast { left: auto; right: 150px; transform: translateX(50%); }
+      }
+
+      #toast { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 84px); transform: translateX(-50%);
+        padding: 8px 14px; border-radius: 10px; background: var(--ink); color: var(--paper); font-size: 13px;
+        pointer-events: none; transition: opacity .25s; opacity: 0; white-space: nowrap; }
+      #toast.on { opacity: .92; }
+
+      #join { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--paper); }
+      #join[hidden] { display: none; }
+      #join form { display: flex; flex-direction: column; gap: 12px; width: min(300px, 80vw); text-align: center; }
+      #join h1 { margin: 0 0 4px; font-weight: 650; letter-spacing: .02em; }
+      #join input, #join button { font: inherit; font-size: 17px; padding: 10px 12px; border: 1.5px solid var(--ink);
+        border-radius: 10px; background: var(--lit); color: inherit; -webkit-user-select: text; user-select: text; }
+      #join button { background: var(--ink); color: var(--lit); font-weight: 600; }
+      #join .err { color: var(--accent); min-height: 1.4em; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="world"></canvas>
+      <div id="hud" class="card"></div>
+      <div id="log"></div>
+      <div id="bar"></div>
+      <button id="respawn" hidden>Respawn</button>
+      <div id="sheet" hidden>
+        <div class="panel">
+          <header><h2>Actions</h2><button class="close">Close</button></header>
+          <div class="msg"></div>
+          <div class="list"></div>
+        </div>
+      </div>
+      <div id="settings" hidden></div>
+      <div id="toast"></div>
+    </div>
+    <div id="join" hidden>
+      <form>
+        <h1>EcoloGrid</h1>
+        <input name="name" placeholder="Your name" autocomplete="nickname" autocapitalize="off" maxlength="24" required />
+        <button type="submit">Join</button>
+        <div class="err"></div>
+      </form>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

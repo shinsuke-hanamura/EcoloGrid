@@ -27,3 +27,20 @@ services:
       ECOLOGRID_SERVER: http://server:8000
     depends_on:
       - server
+
+  # Web 版 GUI の開発サーバ(Vite。http://localhost:5173/app/)・テスト・ビルド。/api はサーバへ中継する
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.web
+    image: ecologrid-web
+    working_dir: /web
+    volumes:
+      - ./web:/web
+      - /web/node_modules
+    environment:
+      ECOLOGRID_API: http://server:8000
+    ports:
+      - "${ECOLOGRID_WEB_PORT:-5173}:5173"
+    depends_on:
+      - server

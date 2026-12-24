@@ -1,0 +1,7 @@
+# Web 版 GUI(web/)の開発・テスト・ビルド用イメージ。依存だけ焼き込み、ソースは bind mount。
+# Docker 20.10 で bookworm のスレッド作成が拒否される問題を避けるため、bullseye を使う(Dockerfile.server と同じ理由)
+FROM node:22-bullseye-slim
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-fund --no-audit
+CMD ["npm", "run", "dev"]

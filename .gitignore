@@ -56,3 +56,7 @@ htmlcov/
 .DS_Store
 Thumbs.db
 *.swp
+
+# ---- Web 版 GUI ----
+web/node_modules/
+web/dist/

@@ -14,6 +14,7 @@
 | サーバ権威型の構成・通信・分散・永続化の方針 | `architecture.md` | §1 |
 | ボクセル化(容積・3 次元・重力・ダメージ)【案・未実装】 | `voxel-spec.md` | §11 |
 | 遊び方(CLI の操作・画面) | `../cli-how-to-play.md` | §17 |
+| 遊び方(Web 版の操作・画面。iPhone 対応) | `../web-how-to-play.md` | §17 |
 | 運用(起動・環境変数・管理 API) | `../../docker/README.md` | §17 |
 
 関連: 実装計画と進捗 `../tasks/1_00_overview.md`、未着手の課題 `../tasks/TODO.md`、検討・調査の記録 `../research/`。
@@ -252,7 +253,8 @@ ecologrid/
     ├── spec/                # 確定した仕様（本書 + 詳細。未実装の将来仕様は各文書の末尾に「案」）
     ├── research/            # 検討・調査の記録
     ├── tasks/               # 実装計画・進捗・TODO（ファイル名の規則は 1_00_overview.md）
-    └── cli-how-to-play.md   # 遊び方
+    ├── cli-how-to-play.md   # 遊び方(CLI)
+    └── web-how-to-play.md   # 遊び方(Web 版)
 ```
 
 Phase 1 の岩・水は地形のセル種別で表現し、`Matter`/`Rock`/`Water` クラスは Phase 2 以降の受け皿として定義のみ。

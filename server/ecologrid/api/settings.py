@@ -23,6 +23,7 @@ class Settings:
     join_key: Optional[str] = None        # 設定時、POST /players に X-Join-Key を要求
     player_sleep_enabled: bool = True     # False: Player は睡眠・意識消失しない
     admin_key: Optional[str] = None       # 設定時のみ管理 API(/admin/...)が有効。X-Admin-Key ヘッダで認証(未設定なら常に 403)
+    web_dir: Optional[str] = None         # Web 版 GUI のビルド(web/dist)の場所。あれば /app/ で配る(サーバのイメージでは /app/web_dist)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -37,5 +38,6 @@ class Settings:
             max_poll_wait_sec=_env("MAX_POLL_WAIT", d.max_poll_wait_sec, float),
             join_key=_env("JOIN_KEY", None) or None,
             admin_key=_env("ADMIN_KEY", None) or None,
+            web_dir=_env("WEB_DIR", None) or None,
             player_sleep_enabled=_env("PLAYER_SLEEP", d.player_sleep_enabled,
                                       lambda s: s.lower() not in ("0", "false", "no")))
