@@ -19,6 +19,9 @@ from .species import PLANT_KEYS
 from .state import CANCEL_ACTIONS, ENTER_ACTIONS
 from .terrain import LAND, WATER, Terrain
 
+# 拒否したときに、失敗の結果として記憶する理由(理由 -> コマンドの種類)
+FAILURE_MEMORIES: Dict[str, str] = {"no_prey": "eat", "no_water": "drink"}
+
 
 class ActionPlan:
     """Region が、ストアの内容(アクション一覧)を解決した結果。ストアの版番号が変わらない限り使い回す。
@@ -404,23 +407,24 @@ class Region:
             return
         reason = check_command(p, self, cmd.type, cmd.args)     # 拒否の理由(止めている状態の名前・exhausted など)
         if reason is not None:
+            if reason in FAILURE_MEMORIES and cmd.type == FAILURE_MEMORIES[reason]:
+                p.remember(self, cmd.type, reason)          # 失敗の結果も記憶する(食べ物・水のない場所で試した)
             self._reject(cmd, reason)
             return
+        # ここから下は、check_command が受理したもの(意味のある結果になる)
         if cmd.type == "move":
             p.stop_rest(self)                     # 移動の指示で休憩を終える
             p.pending_move = cmd.args.get("dir")
         elif cmd.type == "eat":
-            if not p.eat_here(self, record_failure=True):
-                self._reject(cmd, "no_prey")
+            p.eat_here(self)
         elif cmd.type == "drink":
-            if not p.drink(self):
-                self._reject(cmd, "no_water")
+            p.drink(self)
         elif cmd.type == "rest":
-            if not p.start_rest(self) and not p.resting:
+            if not p.start_rest(self):
                 self._reject(cmd, "unsafe")
-        elif cmd.type in ENTER_ACTIONS:           # 体制に入る(すでに入っていれば、何も起こらない)
+        elif cmd.type in ENTER_ACTIONS:           # 体制に入る
             p.set_state(ENTER_ACTIONS[cmd.type], True, self, reason="entered")
-        elif cmd.type in CANCEL_ACTIONS:          # 体制を解除する(その体制でなければ、何も起こらない)
+        elif cmd.type in CANCEL_ACTIONS:          # 体制を解除する
             p.set_state(CANCEL_ACTIONS[cmd.type], False, self, reason="cancelled")
 
     # --- スナップショット ---

@@ -400,12 +400,16 @@ class Animal(LivingBeing):
         if self.is_hungry() and self.can_eat():
             self.eat_here(region)
 
+    def prey_here(self, region) -> list:
+        """同一セルの、食べられる獲物(副作用なし)。check_command と eat_here が使う。"""
+        return [e for e in region.entities_at(self.grid_position)
+                if e is not self and e.species in self.spec.prey and not e.dead]
+
     def eat_here(self, region, record_failure: bool = False) -> bool:
         """同一セルの獲物を 1 体消費し、そのエネルギーの一定割合を加算する(スタミナを消費)。"""
         if not self.action_allowed("eat") or self.stamina < self.spec.stamina_cost_eat:
             return False
-        here = [e for e in region.entities_at(self.grid_position)
-                if e is not self and e.species in self.spec.prey and not e.dead]
+        here = self.prey_here(region)
         if not here:
             if record_failure:
                 self.remember(region, "eat", "no_prey")

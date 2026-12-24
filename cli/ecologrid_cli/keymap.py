@@ -3,8 +3,8 @@
 ホットキーの振り分け(play.py)・Help の「Keys」・最下行は、すべてこの表から作る。キーを足すときは、表に 1 行足す。
 種類(kind):
     move     移動(wasd・矢印)         command  1 キーでコマンドを送る(e・r・z・.・x)
-    panel    サイドパネルのページを開く/閉じる(h・c)    toggle   表示の切り替え(t)    quit  終了(q)
-将来、ホットキーを割り当てない action は、Actions ページの一覧にだけ出す(別の issue)。
+    panel    サイドパネルのページを開く/閉じる(h・c・_)    toggle   表示の切り替え(t)    quit  終了(q)
+ホットキーを割り当てない action は、Actions ページ(_)から、数字キーで呼び出す。番号の割り当ては ACTION_SLOTS。
 """
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
@@ -34,17 +34,32 @@ KEYMAP: List[KeyDef] = [
     KeyDef(".", "command", ".", "wait", ("wait", {}), group="wait"),
     KeyDef(" ", "command", ".", "wait", ("wait", {}), group="wait", hidden=True),
     KeyDef("x", "command", "x", "respawn", ("respawn", {})),
-    # 入眠体制(仮のホットキー。呼び出し画面(Actions ページ)ができたら、そちらに移して、外す)
-    KeyDef("l", "command", "l", "sleep", ("sleep", {})),
-    KeyDef("L", "command", "L", "cancel_sleep", ("cancel_sleep", {}), short="cancel"),
     KeyDef("c", "panel", "c", "config", page="config"),
+    KeyDef("_", "panel", "_", "actions", page="actions"),
     KeyDef("t", "toggle", "t", "time/tick", short="time"),
     KeyDef("h", "panel", "h", "help", page="help"),
     KeyDef("q", "quit", "q", "quit"),
 ]
 
+# Actions ページの番号("1"〜"9")→ (コマンドの種類, 引数)。当面は固定(action が増えるたびに、順に足す)。
+# 将来、利用者が設定で差し替えられるように、表はここだけに置き、ページと数字キーは、この表だけを見る。
+ACTION_SLOTS: Dict[str, Tuple[str, dict]] = {
+    "1": ("sleep", {}),
+    "2": ("cancel_sleep", {}),
+}
+
 BY_KEY: Dict[str, KeyDef] = {k.key: k for k in KEYMAP}
 HOTKEYS: Dict[str, Tuple[str, dict]] = {k.key: k.command for k in KEYMAP if k.command}
+
+
+def key_hint(ctype: str) -> Optional[str]:
+    """その action を呼び出すキーの案内(ホットキー "L" / Actions ページ "_ then 2")。どちらもなければ None。"""
+    hot = next((k for k, c in HOTKEYS.items() if c[0] == ctype), None)
+    if hot is not None:
+        return hot
+    slot = next((n for n, c in sorted(ACTION_SLOTS.items()) if c[0] == ctype), None)
+    page = next((k.key for k in KEYMAP if k.kind == "panel" and k.page == "actions"), None)
+    return f"{page} then {slot}" if slot and page else None
 
 
 def shown() -> List[KeyDef]:

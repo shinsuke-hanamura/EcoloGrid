@@ -24,7 +24,7 @@ class PanelState:
     """サイドパネル(マップの横の、情報と操作の領域)の状態。page が None なら、閉じている。"""
 
     def __init__(self):
-        self.page: Optional[str] = None     # "help" / "config" / None(閉じている)
+        self.page: Optional[str] = None     # "help" / "config" / "actions" / None(閉じている)
         self.sub: str = ""                  # ページの中の状態(Config: "menu" / "name" / "tick")
         self.buf: str = ""                  # 入力中の文字列
         self.msg: str = ""                  # パネルに出すメッセージ(成功・エラー)
@@ -33,6 +33,9 @@ class PanelState:
 
 
 STANDARD_TICK_MS = 50
+
+# 拒否の理由(状態の名前でないもの)の表示文。ないものは、理由の名前をそのまま出す
+REASON_TEXT: Dict[str, str] = {"already": "you are already doing that", "not_in_stance": "nothing to cancel"}
 
 
 def tick_label(ms: Optional[int]) -> str:
@@ -62,6 +65,9 @@ class WorldView:
         self.alive = True
         self.stats = {"hydration": 0, "energy": 0, "health": 0}
         self.vitals = {"stamina": 100, "wakefulness": 100, "state": ["awake"], "resting": False}   # スタミナ・覚醒度(%)・状態の名前の一覧(導いた状態を含む)
+        self.actions: Optional[List[dict]] = None      # GET /players/{id}/actions の一覧(Actions ページ。未取得は None)
+        self.actions_stale = True                      # 取り直しが要る(自分の状態が変わった・実行した)
+        self.actions_at = 0.0                          # 最後に取得した時刻(time.monotonic)
         self.state_info: Dict[str, dict] = {}     # /config の states(状態・体制の登録表: kind・label・public・cancel_action)
         # PC の知覚の範囲だけを返す view を使うとき: 範囲(自分のセル + 距離 view_r)の地形。None = 全体(snapshot)
         self.view_r: Optional[int] = None
@@ -218,6 +224,8 @@ class WorldView:
     def apply(self, events: Iterable[dict], tick: Optional[int] = None, game_time: Optional[dict] = None) -> None:
         for ev in events:
             t = ev["type"]
+            if ev.get("player_id") == self.player_id or (self.me_id is not None and ev.get("id") == self.me_id):
+                self.actions_stale = True             # 自分に関する出来事: 取れる action が変わりうる(Actions ページ)
             if t == "entity_spawned":
                 e = ev["entity"]
                 self._remove(e["id"])
@@ -289,18 +297,20 @@ class WorldView:
             elif t == "command_rejected":
                 if ev.get("player_id") == self.player_id:
                     self.log.append(self.rejected_text(ev.get("reason")))
+                    if self.panel.page == "actions":      # Actions ページを開いている間は、結果をページにも出す
+                        self.panel.msg = self.log[-1]
         if tick is not None:
             self.tick = tick
         if game_time is not None:
             self.game_time = game_time
 
     def rejected_text(self, reason) -> str:
-        """拒否の理由の表示。理由が、止めている状態の名前なら、表示名と、解除のキー(あれば)を添える。"""
+        """拒否の理由の表示。理由が、止めている状態の名前なら、表示名と、解除のキーの案内(あれば)を添える。"""
         info = self.state_info.get(reason)
         if info is None:
-            return f"Rejected: {reason}"
-        from .keymap import HOTKEYS
-        key = next((k for k, c in HOTKEYS.items() if info.get("cancel_action") and c[0] == info["cancel_action"]), None)
+            return f"Rejected: {REASON_TEXT.get(reason, reason)}"
+        from .keymap import key_hint
+        key = key_hint(info["cancel_action"]) if info.get("cancel_action") else None
         return f"Rejected: blocked by {info.get('label', reason)}" + (f" (press {key} to cancel)" if key else "")
 
     def census(self) -> Dict[str, int]:

@@ -245,6 +245,17 @@ async def player_view(player_id: str, pid: str = Depends(current_player), game: 
     return {"world_id": game.world_id, "game_time": game.game_time_for(pid), **v}
 
 
+@router.get("/players/{player_id}/actions")
+async def player_actions(player_id: str, pid: str = Depends(current_player), game: GameServer = Depends(get_game)):
+    """取れる action の一覧(本人のみ)。各 action の available・reason は、コマンドを送ったときの受理の判定
+    (check_command)と同じ。move は方向ごと。respawn は含めない。死亡中は 409。"""
+    _own(pid, player_id)
+    out = game.world.player_actions(pid)
+    if out is None:
+        raise HTTPException(409, "player is dead; send 'respawn'")
+    return {"world_id": game.world_id, **out}
+
+
 @router.get("/players/{player_id}/events", response_model=schemas.EventsResponse)
 async def player_events(player_id: str,
                         since: int = Query(..., ge=0, description="前回の next_seq(初回は view の event_seq)"),

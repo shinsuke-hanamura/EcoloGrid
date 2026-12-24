@@ -1,4 +1,5 @@
 """Session: 参加 → view(知覚の範囲だけ)→ events 追従の一連の流れと、切断・リセットからの復帰。"""
+import time
 from typing import Callable, Optional
 
 from .api import ApiClient, ApiError
@@ -135,6 +136,34 @@ class Session:
                 self.view.alive = False
                 return "dead"
             raise
+
+    ACTIONS_REFRESH_SEC = 3.0         # Actions ページを開いている間、取り直す間隔
+    ACTIONS_MIN_GAP_SEC = 0.3         # 自分の状態が変わったときに取り直す、最短の間隔(連続するイベントで、取りすぎない)
+
+    def fetch_actions(self, now: Optional[float] = None) -> None:
+        """取れる action の一覧を取り直す(GET /players/{id}/actions)。死亡中(409)は、空にする。"""
+        v = self.view
+        v.actions_at = time.monotonic() if now is None else now
+        v.actions_stale = False
+        try:
+            v.actions = self._guard(self.api.actions)["actions"]
+        except ApiError as e:
+            if e.status != 409:
+                raise
+            v.actions, v.alive = [], False
+
+    def refresh_actions_if_due(self, now: Optional[float] = None) -> bool:
+        """Actions ページを開いている間だけ、必要なら取り直す。取り直したら True。
+        取り直す: 未取得 / 自分の状態が変わった・実行した(最短 ACTIONS_MIN_GAP_SEC)/ ACTIONS_REFRESH_SEC ごと。"""
+        v = self.view
+        if v.panel.page != "actions":
+            return False
+        now = time.monotonic() if now is None else now
+        age = now - v.actions_at
+        if v.actions is None or (v.actions_stale and age >= self.ACTIONS_MIN_GAP_SEC) or age >= self.ACTIONS_REFRESH_SEC:
+            self.fetch_actions(now)
+            return True
+        return False
 
     def change_tick_interval(self, ms: int) -> int:
         """進行の速さを変更する(全プレイヤーに影響)。使えない値・早すぎる変更は ApiError(422・429)。戻り値は、前の値。"""
