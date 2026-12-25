@@ -137,6 +137,9 @@ Region は「論理的な分割単位」であり、「サーバ台数の単位�
 
 - **CLI**: Python の `httpx`(標準 `urllib` でも可)で上記 API を呼ぶ。ASCII 描画、
   ターン制入力。ポーリングだけで動作。サーバ実装とは別パッケージとして分離(コード共有なし)。
+- **Web 版**(`web/`。issue 10): TypeScript + Canvas 2D。サーバが `/app/` で配る(同じオリジンなので CORS は不要)。
+  view・events のロングポーリングで追従し、移動を補間する。描画は差し替えられるスタイル(最初は `line-iso`)。
+  ロジックは持たない。遊び方: `../web-how-to-play.md`。
 - **Unity**: `UnityWebRequest` で同 API を呼ぶ。C# クライアントは `/openapi.json` から
   生成可能(OpenAPI からの生成)。ロジックは持たず描画と補間のみ。
 

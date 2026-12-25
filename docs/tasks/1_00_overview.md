@@ -27,18 +27,19 @@
 | issue 4 | 4_side_panel.md | サイドパネル(Side Panel)の整理: ページの仕組みの統合・キー定義の一元化・見出し・高さ(↑↓ でスクロール)と幅(狭い端末は全面表示)の規則 | **実装済み**(2026-11-15。結果は plan の末尾) |
 | issue 6 | 6_state_stance_sleep.md | 状態(`state`)の dict 化と、体制(stance)・入眠のコントロール(入眠体制 `sleep_stance`: `sleep`・`cancel_sleep`。仮のホットキー `l`・`L`) | **実装済み**(2026-11-18。結果は plan の末尾) |
 | issue 8 | 8_actions_page.md | 呼び出し画面(Actions ページ): サイドパネルの 3 つ目のページ(`_` で開閉、`1`〜`9` で実行)・`GET /players/{id}/actions`・仮のホットキー `l`・`L` を外す・`check_command` を「意味のある結果になるコマンドだけ受理」に改める(issue #8) | **実装済み**(2026-12-24。結果は plan の末尾) |
+| issue 10 | 10_web_client.md | Web 版 GUI(iPhone 対応・軽量・高画質): 描画スタイルを切り替えられる仕組みと、最初のスタイル `line-iso`(Line Diorama: フラットな線画・斜め上からの立体)。サーバの `/app/` で配信(issue #10) | 実装済み(web のテスト 49 件。遊び方: `docs/web-how-to-play.md`) |
 | 12 | x_12_realtime_engine_spike.md | 処理の軽量化の追加策(縮小。基本部分は plan 13 で実装済み) | 縮小 |
 | 13 | 1_13_game_time_and_tick.md | tick 50 ms・時間の設定を tick 数に統一・移動速度・パラメータの tick 化・惑星と時計・植物の遅延評価・GC の制御 | **完了**(テスト 108 件。生態系のバランス崩れが判明: TODO G-2) |
 | 06 | x_06_phase2_persistence.md | Phase 2 永続化(Valkey) | 後回し |
 
 Docker 環境: `docker/README.md`(`make test` / `make up` / `make cli`)。
-遊び方(CLI): `docs/cli-how-to-play.md`
+遊び方(CLI): `docs/cli-how-to-play.md` / 遊び方(Web 版。iPhone 対応): `docs/web-how-to-play.md`
 ヘッドレス実行: `docker-compose run --rm dev python -m ecologrid.tools.simulate --ticks 1500`
 
 ## 文書の構成
 - `docs/spec/`: **確定した現在の仕様**。全体は `spec.md`、細かい仕様は `time-spec.md`・`animal-states-spec.md`・`animal-memory-spec.md`・`reproduction-parameters.md`・`api-spec.md`・`architecture.md`・`voxel-spec.md`。未実装の将来仕様は、各文書・項目の末尾に「案」として記載
 - `docs/research/`: 検討・調査の記録(高速化、植物処理、tick の実現可能性、強化学習の応用)
-- `docs/cli-how-to-play.md`: 遊び方 / `docker/README.md`: 運用
+- `docs/cli-how-to-play.md`・`docs/web-how-to-play.md`: 遊び方(CLI・Web 版) / `docker/README.md`: 運用
 - `docs/tasks/`: 実装計画・進捗(本書)・TODO
 
 ## 既知の課題(未着手)

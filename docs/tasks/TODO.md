@@ -89,6 +89,7 @@
 | C-1 | **CLI の描画幅のバグ**(画面が端末の幅を 2 桁超え、折り返して崩れる) | 完了(2026-11-15、issue 2) | 端末の幅(桁数 ÷ 2 が偶数)で発生。`docs/tasks/x_09` に含めたが、単独で先に直せる。端末サイズごとの描画テストも追加する。 |
 | C-7 | **サイドパネルの整理**(ページの仕組みの統合・キー定義の一元化・見出し・高さと幅の規則)。**実装済み 2026-11-15: `docs/tasks/4_side_panel.md`(issue 4)** | 完了(2026-11-15、issue 4) | 入眠のコントロール・呼び出し画面(Actions)の土台。 |
 | C-8 | **呼び出し画面(Actions ページ)**(ホットキーのない action を、サイドパネルから番号で呼び出す。`GET /players/{id}/actions`。issue 6 の仮のホットキー `l`・`L` を移して外す)。**実装済み 2026-12-24: `docs/tasks/8_actions_page.md`(issue 8)** | 完了(2026-12-24、issue 8) | `check_command` を「受理したら意味のある結果になるコマンドだけを受理する」に改めた。 |
+| C-9 | ~~**Web 版 GUI**(iPhone 対応・軽量・高画質。描画スタイル `line-iso` から。`pixel-top` は保留)~~ **完了**(issue 10。遊び方: `docs/web-how-to-play.md`。残り: 外からの接続(HTTPS・認証の強化)、Service Worker、`pixel-top` などの他のスタイル) | **高**(issue 10) | `docs/tasks/10_web_client.md`、`docs/research/gui-light-client-proposal.md` |
 | C-2 | CLI の見やすさ(`@` の強調、世界の中の位置、方角・最寄りの水の方向、ミニマップ) | 中 | 「自分がどこにいるかわからなかった」(テストプレイでのフィードバック) |
 | C-3 | CLI の Region を絞った購読(視界内のみ。通信量の削減) | 低 | `docs/tasks/1_04` |
 | C-4 | 対話モードの自動テスト(現在は疑似端末での手動確認のみ) | 低 | `docs/tasks/1_04` |
